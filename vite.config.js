@@ -7,7 +7,6 @@ export default defineConfig({
   plugins: [tailwindcss(), svelte()],
   build: {
     target: 'es2017',
-    minify: false,
     cssCodeSplit: false,
     lib: {
       entry: 'src/main.js',

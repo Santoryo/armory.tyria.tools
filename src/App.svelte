@@ -10,18 +10,15 @@
 		parseTitle
 	} from './lib/scripts/GW2Utils';
 	import type { Equipment, ItemDetails, SkinDetails } from './lib/interfaces/GW2Items';
-	import type { Character, Specialization } from './lib/interfaces/GW2Character';
+	import type { Character } from './lib/interfaces/GW2Character';
 	import { ClassColors, ClassRenders } from './lib/enums/specs';
-	import type { CharacterBuild, CharacterSkills, Skill } from './lib/interfaces/GW2Build';
+	import type { CharacterBuild, Skill } from './lib/interfaces/GW2Build';
 	import Gw2Specialization from './lib/components/GW2_Specialization.svelte';
 	import arrow from './lib/assets/other/arrow.svg';
 	import skillsBg from './lib/assets/other/skills.jpg';
 	import Gw2Skill from './lib/components/GW2_Skill.svelte';
 	import { scaleState } from './lib/store/scale.svelte';
-	import { EquipmentAquatic, EquipmentSlots, EquipmentSlotsLeft, EquipmentSlotsRight, EquipmentWeapon } from './lib/enums/equipmentslots';
-	import { CharacterModel } from './lib/models/character';
-	import { statsIcons } from './lib/enums/stats';
-	import { slide } from 'svelte/transition';
+	import { EquipmentAquatic, EquipmentSlotsLeft, EquipmentSlotsRight, EquipmentWeapon } from './lib/enums/equipmentslots';
 	import jadebot from './lib/assets/other/jadebot.png';
 
 	let isReady = $state(false);
@@ -31,7 +28,7 @@
 	let skinsId: number[] = $state([]);
 	let skinsInfo: Record<any, SkinDetails> = $state({});
 	let build: CharacterBuild = $state({} as CharacterBuild);
-	let channelId: number | null = $state(108128970);
+	let channelId: number | null = $state(-1);
 	let isOpen: boolean = $state(false);
 	let skills: Skill[] = $state({} as Skill[]);
 	let character: Character | null = $state(null);
@@ -50,35 +47,40 @@
 	let progressBar: HTMLElement | null = $state(null);
 	let progressBarWidth: number = $state(0);
 
-	onMount(async () => {
-		// window.addEventListener('resize', () => {
-		// 	scaleWidget();
-		// });
+onMount(async () => {
+    window.addEventListener('resize', scaleWidget);
 
-		if (window.Twitch && window.Twitch.ext) {
-      console.log("Twitch found");
-			window.Twitch.ext.onAuthorized((auth) => {
-				console.log('Twitch authorized');
-				channelId = auth.channelId;
-			});
-		} else {
-			console.log('Twitch not authorized');
-		}
+    if (window.Twitch && window.Twitch.ext) {
+        console.log("Twitch found");
 
-		const res = await fetch(`https://api.tyria.tools/users/twitch/${channelId}`);
-		username = (await res.json()).username;
+        // Wrap onAuthorized in a Promise so we can await it
+        const auth = await new Promise((resolve) => {
+            window.Twitch.ext.onAuthorized(resolve);
+        });
 
-		console.log("Fetching for user", username);
-		await loadData();
+        console.log('Twitch authorized');
+        channelId = auth.channelId;
 
-		setInterval(async () => {
-			await loadData();
-		}, 120000);
-		await tick();
-		setTimeout(() => {
-			scaleWidget();
-		}, 1000);
-	});
+        // Fetch the username after we have channelId
+        const res = await fetch(`https://api.tyria.tools/users/twitch/${channelId}`);
+        const data = await res.json();
+        username = data.username;
+
+        console.log("Fetching for user", username);
+
+        await loadData();
+
+        // Start polling
+        setInterval(loadData, 120000);
+
+        // Scale widget after initial load
+        await tick();
+        setTimeout(scaleWidget, 1000);
+
+    } else {
+        console.log('Twitch not authorized');
+    }
+});
 
 	function scaleWidget() {
 		const maxParentHeight = 1080;
